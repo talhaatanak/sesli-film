@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#10110f">
+    <meta name="description" content="SesliFilm, izni olan videoları yapay zekâ ile hedef dilde sesli olarak çevirir. Altyazı değil, gerçek ses çıktısı.">
+    <title>SesliFilm — Hikâyenin sesini değiştir</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <div class="grain" aria-hidden="true"></div>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="SesliFilm ana sayfa">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>sesli<span class="brand-light">film</span></span>
+      </a>
+      <a class="header-link" href="#nasil-calisir">Nasıl çalışır <span aria-hidden="true">↗</span></a>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <div class="eyebrow"><span class="pulse"></span> YENİ NESİL SESLİ ÇEVİRİ</div>
+          <h1>Hikâye aynı.<br><span>Ses artık senin dilinde.</span></h1>
+          <p class="hero-text">Altyazıya değil, hikâyenin içine odaklan. Videonu seç, dilini belirle; yapay zekâ konuşmaları duygu akışını koruyarak sesli çevirsin.</p>
+          <div class="hero-notes">
+            <span><b>01</b> Videonu ekle</span>
+            <span><b>02</b> Dilini seç</span>
+            <span><b>03</b> Sesi indir</span>
+          </div>
+        </div>
+        <div class="visual" aria-label="SesliFilm ses dalgası görseli">
+          <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+          <div class="visual-core">
+            <div class="visual-label">VOICE · TRANSFER</div>
+            <div class="wave" aria-hidden="true"></div>
+            <div class="wave-caption"><span>ORİJİNAL</span><span class="wave-arrow">→</span><span>YENİ DİL</span></div>
+          </div>
+          <span class="float-tag tag-top">TONU KORU <i>✳</i></span>
+          <span class="float-tag tag-bottom"><i>●</i> GERÇEK ZAMANLI SES</span>
+        </div>
+      </section>
+
+      <section class="studio" id="studio">
+        <div class="section-heading">
+          <div><span class="eyebrow">SES STÜDYOSU</span><h2>Çevirini başlat</h2></div>
+          <span class="beta-pill">ERİŞİM ÖNİZLEMESİ <i></i></span>
+        </div>
+        <form id="job-form" class="studio-card">
+          <div class="input-tabs" role="tablist" aria-label="Video kaynağı">
+            <button class="tab active" type="button" data-mode="upload" role="tab" aria-selected="true">Dosya yükle</button>
+            <button class="tab" type="button" data-mode="url" role="tab" aria-selected="false">Video bağlantısı</button>
+          </div>
+
+          <div class="input-panel" id="upload-panel">
+            <label class="dropzone" id="dropzone" for="video-file">
+              <input id="video-file" type="file" name="video" accept="video/*,.mkv,.mov,.mp4,.webm">
+              <span class="upload-icon" aria-hidden="true">↑</span>
+              <span class="drop-title" id="file-label">Videonu buraya bırak veya <u>dosya seç</u></span>
+              <span class="drop-meta">MP4, MOV, MKV · en fazla 250 MB</span>
+            </label>
+          </div>
+          <div class="input-panel hidden" id="url-panel">
+            <label class="url-label" for="video-url">Doğrudan video dosyası bağlantısı</label>
+            <div class="url-field"><span aria-hidden="true">↗</span><input id="video-url" type="url" placeholder="https://ornek.com/video.mp4" autocomplete="url"></div>
+            <p class="field-hint">Bağlantı herkese açık, HTTPS ve doğrudan video dosyasına gitmelidir.</p>
+          </div>
+
+          <div class="settings-row">
+            <label class="setting">
+              <span class="setting-label">ÇEVRİLECEK DİL</span>
+              <span class="select-wrap"><select name="language" id="language">
+                <option value="tr">Türkçe</option><option value="en">İngilizce</option>
+                <option value="es">İspanyolca</option><option value="fr">Fransızca</option>
+                <option value="de">Almanca</option><option value="it">İtalyanca</option>
+                <option value="pt">Portekizce</option><option value="ar">Arapça</option>
+                <option value="ru">Rusça</option><option value="ja">Japonca</option>
+                <option value="ko">Korece</option><option value="zh">Çince</option>
+                <option value="hi">Hintçe</option><option value="nl">Felemenkçe</option>
+              </select><span aria-hidden="true">⌄</span></span>
+            </label>
+            <div class="setting info-setting">
+              <span class="setting-label">ÇEVİRİ TÜRÜ</span>
+              <span class="type-value"><i class="sound-icon" aria-hidden="true">≋</i> Sesli çeviri <small>· altyazısız</small></span>
+            </div>
+          </div>
+          <label class="consent"><input id="rights" type="checkbox"><span>Bu videoyu kullanma ve işleme hakkım olduğunu onaylıyorum. Medya, sesli çeviri için OpenAI'ye gönderilir.</span></label>
+          <button class="submit-button" id="submit-button" type="submit"><span>Sesli çeviriyi oluştur</span><span aria-hidden="true">↗</span></button>
+          <p class="form-note">Yalnızca hak sahibi olduğun veya işleme iznin bulunan içerikleri yükle.</p>
+        </form>
+        <div class="job-status hidden" id="job-status" role="status" aria-live="polite">
+          <div class="status-top"><span class="status-spinner"></span><div><strong id="status-title">Hazırlanıyor</strong><p id="status-message">Video güvenli şekilde işleniyor.</p></div><span class="status-percent" id="status-percent">0%</span></div>
+          <div class="progress-track"><span id="progress-bar"></span></div>
+          <a class="download-button hidden" id="download-link" href="#">Çevrilmiş videoyu indir <span>↓</span></a>
+        </div>
+      </section>
+
+      <section class="steps" id="nasil-calisir">
+        <div class="steps-title"><span class="eyebrow">BASİT. SESLİ. SANA AİT.</span><h2>İçeriği yükle.<br><em>Akışın bozulmasın.</em></h2></div>
+        <div class="step-list">
+          <article class="step"><span>01</span><div><h3>Dosya ya da bağlantı</h3><p>İşleme iznin olan videoyu yükle veya herkese açık HTTPS bağlantısını ekle.</p></div><b>↗</b></article>
+          <article class="step"><span>02</span><div><h3>Dilini seç</h3><p>Ses, konuşmanın doğal akışını gözeten gerçek zamanlı yapay zekâ çevirisiyle oluşturulur.</p></div><b>↗</b></article>
+          <article class="step"><span>03</span><div><h3>Videonu indir</h3><p>Çevrilen ses videoya eklenir; orijinal görüntü ve düşük seviyeli ortam sesi korunur.</p></div><b>↗</b></article>
+        </div>
+      </section>
+    </main>
+    <footer><a class="brand footer-brand" href="/"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>sesli<span class="brand-light">film</span></span></a><span>Ses yapay zekâ ile üretilir. Oyuncu sesleri taklit edilmez.</span><span>© 2027 SESLİFİLM</span></footer>
+  </body>
+</html>
