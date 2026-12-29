@@ -406,7 +406,7 @@ app.post("/api/jobs", requireConfigured, upload.single("video"), async (request,
 
   const mediaUrl = rawUrl ? parseMediaUrl(rawUrl) : null;
   if (rawUrl && !mediaUrl) {
-    response.status(400).json({ error: "Yalnızca kimlik bilgisi içermeyen doğrudan HTTPS bağlantıları kabul edilir." });
+    response.status(400).json({ error: "Yalnızca kimliksiz, doğrudan HTTPS video dosyaları kabul edilir. YouTube ve benzeri sayfa adresleri desteklenmez." });
     return;
   }
 

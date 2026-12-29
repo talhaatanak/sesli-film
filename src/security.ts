@@ -55,12 +55,20 @@ export function parseMediaUrl(input: string): URL | null {
   try {
     const url = new URL(input);
     const hostname = url.hostname.replace(/^\[|\]$/g, "");
+    const blockedHosts = new Set([
+      "youtube.com",
+      "www.youtube.com",
+      "m.youtube.com",
+      "music.youtube.com",
+      "youtu.be",
+    ]);
     if (
       url.protocol !== "https:" ||
       url.username ||
       url.password ||
       (url.port && url.port !== "443") ||
       !url.hostname ||
+      blockedHosts.has(hostname.toLowerCase()) ||
       isIP(hostname)
     ) {
       return null;

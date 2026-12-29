@@ -31,5 +31,7 @@ test("rejects non-HTTPS URLs, credentials, and IP literals", () => {
   assert.equal(parseMediaUrl("http://example.com/film.mp4"), null);
   assert.equal(parseMediaUrl("https://user:pass@example.com/film.mp4"), null);
   assert.equal(parseMediaUrl("https://127.0.0.1/film.mp4"), null);
+  assert.equal(parseMediaUrl("https://www.youtube.com/watch?v=Gw03caVzQNc"), null);
+  assert.equal(parseMediaUrl("https://youtu.be/Gw03caVzQNc"), null);
   assert.equal(parseMediaUrl("https://example.com/film.mp4")?.hostname, "example.com");
 });

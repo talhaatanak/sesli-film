@@ -73,7 +73,7 @@ async function watchJob(jobId) {
     if (data.status === "done") {
       livePlayer.src = `/api/jobs/${encodeURIComponent(jobId)}/download`;
       livePlayer.classList.remove("hidden");
-      livePlayer.play().catch(() => {});
+          livePlayer.play().catch(() => {});
       statusPanel.querySelector(".status-spinner").classList.add("hidden");
       statusTitle.textContent = "Canlı çeviri hazır";
       statusMessage.textContent = "Videonun çevrilmiş sesi otomatik olarak oynatılıyor.";
