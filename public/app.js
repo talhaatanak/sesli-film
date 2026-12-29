@@ -89,6 +89,41 @@ function startLiveSpeech(player, segments, language) {
     nl: "nl-NL",
   };
   const lang = languageTags[language] || "en-US";
+  let voices = window.speechSynthesis.getVoices();
+
+  function chooseVoice(gender) {
+    const languageVoices = voices.filter((voice) => {
+      const voiceLang = voice.lang.toLowerCase().replace("_", "-");
+      return voiceLang === lang.toLowerCase() ||
+        voiceLang.startsWith(lang.split("-")[0].toLower());
+    });
+    const candidates = languageVoices.length > 0 ? languageVoices : voices;
+    if (candidates.length === 0) return null;
+
+    const femaleHints = ["female", "woman", "zira", "samantha", "susan", "aria", "jenny", "sara", "victoria", "hazel", "heather", "kate", "ana", "emma", "katja", "julie", "karen"];
+    const maleHints = ["male", "man", "david", "mark", "george", "guy", "daniel", "alex", "tom", "fred", "kevin", "pavel", "ryan", "christopher", "evan", "sebastian", "ravi"];
+
+    const scored = candidates.map((voice) => {
+      const name = `${voice.name} ${voice.lang}`.toLowerCase();
+      const hints = gender === "female" ? femaleHints : maleHints;
+      const otherHints = gender === "female" ? maleHints : femaleHints;
+      let score = voice.localService ? 20 : 10;
+      if (hints.some((hint) => name.includes(hint))) score += 30;
+      if (otherHints.some((hint) => name.includes(hint))) score -= 30;
+      if (name.includes("google")) score += 5;
+      return { voice, score };
+    });
+    scored.sort((left, right) => right.score - left.score);
+    return scored[0]?.voice || null;
+  }
+
+  let femaleVoice = chooseVoice("female");
+  let maleVoice = chooseVoice("male");
+  window.speechSynthesis.addEventListener("voiceschanged", () => {
+    voices = window.speechSynthesis.getVoices();
+    femaleVoice = chooseVoice("female");
+    maleVoice = chooseVoice("male");
+  });
 
   player.addEventListener("timeupdate", () => {
     const now = player.currentTime;
@@ -105,8 +140,13 @@ function startLiveSpeech(player, segments, language) {
 
     const utterance = new SpeechSynthesisUtterance(segment.text);
     utterance.lang = lang;
-    utterance.pitch = segment.gender === "female" ? 1.25 : segment.gender === "male" ? 0.82 : 1;
-    utterance.rate = 0.95;
+    const gender = segment.gender === "female" || segment.gender === "male"
+      ? segment.gender
+      : "male";
+    const chosenVoice = gender === "female" ? femaleVoice : maleVoice;
+    if (chosenVoice) utterance.voice = chosenVoice;
+    utterance.pitch = gender === "female" ? 1.18 : 0.78;
+    utterance.rate = gender === "female" ? 1 : 0.88;
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(utterance);
   });
@@ -124,7 +164,7 @@ async function watchJob(jobId) {
       livePlayer.play().catch(() => {});
       statusPanel.querySelector(".status-spinner").classList.add("hidden");
       statusTitle.textContent = "Canlı çeviri hazır";
-      statusMessage.textContent = "Ücretsiz tarayıcı sesi seçilen dilde konuşuyor.";
+      statusMessage.textContent = "Konuşmacı tonu kadın/erkek tarayıcı sesleriyle otomatik eşleştiriliyor.";
       startLiveSpeech(livePlayer, data.segments || [], document.querySelector("#language").value);
       return;
     }

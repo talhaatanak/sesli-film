@@ -324,5 +324,5 @@ export async function detectVoiceGender(
   }
   if (bestLag === 0) return undefined;
   const fundamentalFrequency = pitchSampleRate / bestLag;
-  return fundamentalFrequency >= 165 ? "female" : "male";
+  return fundamentalFrequency >= 155 ? "female" : "male";
 }
