@@ -324,6 +324,12 @@ app.get("/api/health", (_request, response) => response.json({
   deepgram: Boolean(process.env.DEEPGRAM_API_KEY),
   deepl: Boolean(process.env.DEEPL_API_KEY),
 }));
+app.use((request, response, next) => {
+  if (request.path === "/" || /\.(?:html|js|css)$/.test(request.path)) {
+    response.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+  }
+  next();
+});
 app.use(express.static(publicDirectory, { extensions: ["html"] }));
 app.use("/api", express.json({ limit: "10kb" }));
 app.post("/api/jobs", requireConfigured, upload.single("video"), async (request, response) => {
