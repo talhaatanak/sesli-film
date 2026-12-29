@@ -9,8 +9,6 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
-      - key: OPENAI_API_KEY
-        sync: false
       - key: DEEPGRAM_API_KEY
         sync: false
       - key: DEEPL_API_KEY
