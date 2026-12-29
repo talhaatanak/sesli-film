@@ -8,7 +8,7 @@ const statusTitle = document.querySelector("#status-title");
 const statusMessage = document.querySelector("#status-message");
 const statusPercent = document.querySelector("#status-percent");
 const progressBar = document.querySelector("#progress-bar");
-const downloadLink = document.querySelector("#download-link");
+const livePlayer = document.querySelector("#live-player");
 let mode = "upload";
 
 document.querySelectorAll(".tab").forEach((tab) => {
@@ -57,7 +57,7 @@ function showStatus(title, message, progress, failed = false) {
   statusPercent.textContent = `${Math.round(progress)}%`;
   progressBar.style.width = `${Math.max(0, Math.min(progress, 100))}%`;
   statusPanel.querySelector(".status-spinner").classList.toggle("hidden", !failed && progress >= 100);
-  downloadLink.classList.add("hidden");
+  livePlayer.classList.add("hidden");
   if (failed) {
     statusPanel.querySelector(".status-spinner").classList.add("hidden");
     statusPercent.textContent = "!";
@@ -71,9 +71,12 @@ async function watchJob(jobId) {
     if (!response.ok) throw new Error(data.error || "İş durumu alınamadı.");
     showStatus(data.status === "done" ? "Çevirin hazır" : data.status === "error" ? "İşlem tamamlanamadı" : "Sesli çeviri hazırlanıyor", data.message, data.progress);
     if (data.status === "done") {
-      downloadLink.href = `/api/jobs/${encodeURIComponent(jobId)}/download`;
-      downloadLink.classList.remove("hidden");
+      livePlayer.src = `/api/jobs/${encodeURIComponent(jobId)}/download`;
+      livePlayer.classList.remove("hidden");
+      livePlayer.play().catch(() => {});
       statusPanel.querySelector(".status-spinner").classList.add("hidden");
+      statusTitle.textContent = "Canlı çeviri hazır";
+      statusMessage.textContent = "Videonun çevrilmiş sesi otomatik olarak oynatılıyor.";
       return;
     }
     if (data.status === "error") throw new Error(data.message);
@@ -109,7 +112,7 @@ form.addEventListener("submit", async (event) => {
   }
 
   submitButton.disabled = true;
-  downloadLink.classList.add("hidden");
+  livePlayer.classList.add("hidden");
   showStatus("İstek gönderiliyor", "Bağlantı ve içerik güvenli şekilde doğrulanıyor.", 3);
   try {
     const response = await fetch("/api/jobs", { method: "POST", body });

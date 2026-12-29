@@ -3,7 +3,7 @@ import { mkdir, rename, rm, stat } from "node:fs/promises";
 import { lookup } from "node:dns/promises";
 import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
-import { request as httpsRequest } from "node:https";
+import { request as httpsRequest, type RequestOptions } from "node:https";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -96,11 +96,17 @@ async function downloadMedia(url: URL, destination: string): Promise<void> {
   await new Promise<void>((resolve, reject) => {
     let bytes = 0;
     const output = createWriteStream(destination, { flags: "wx" });
-    const request = httpsRequest(url, {
-      lookup: (_hostname, _options, callback) => callback(null, address.address, address.family),
+    const requestOptions: RequestOptions = {
+      lookup: ((hostname: string, options: unknown, callback?: unknown) => {
+        const resolvedCallback = typeof options === "function"
+          ? options as (error: NodeJS.ErrnoException | null, address: string, family: number) => void
+          : callback as (error: NodeJS.ErrnoException | null, address: string, family: number) => void;
+        resolvedCallback(null, address.address, address.family);
+      }) as RequestOptions["lookup"],
       timeout: 30_000,
       maxHeaderSize: 16 * 1024,
-    }, (response) => {
+    };
+    const request = httpsRequest(url, requestOptions, (response) => {
       if (response.statusCode !== 200) {
         response.destroy();
         reject(new Error("Video bağlantısı doğrudan bir dosya döndürmelidir; yönlendirme kabul edilmez."));
@@ -414,7 +420,9 @@ app.get("/api/jobs/:id/download", async (request, response) => {
     response.status(404).json({ error: "İndirilecek çeviri henüz hazır değil." });
     return;
   }
-  response.download(job.downloadPath, "sesli-ceviri.mp4");
+  response.sendFile(job.downloadPath, {
+    headers: { "Content-Disposition": "inline; filename=\"sesli-ceviri.mp4\"" },
+  });
 });
 
 app.use((error: unknown, _request: Request, response: Response, _next: NextFunction) => {
