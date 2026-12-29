@@ -98,10 +98,25 @@ async function downloadMedia(url: URL, destination: string): Promise<void> {
     const output = createWriteStream(destination, { flags: "wx" });
     const requestOptions: RequestOptions = {
       lookup: ((hostname: string, options: unknown, callback?: unknown) => {
-        const resolvedCallback = typeof options === "function"
-          ? options as (error: NodeJS.ErrnoException | null, address: string, family: number) => void
-          : callback as (error: NodeJS.ErrnoException | null, address: string, family: number) => void;
-        resolvedCallback(null, address.address, address.family);
+        if (typeof options === "function") {
+          (options as (error: NodeJS.ErrnoException | null, address: string, family: number) => void)(
+            null,
+            address.address,
+            address.family
+          );
+          return;
+        }
+        const lookupOptions = options as { all?: boolean };
+        const resolvedCallback = callback as (
+          error: NodeJS.ErrnoException | null,
+          address: string | Array<{ address: string; family: number }>,
+          family?: number
+        ) => void;
+        if (lookupOptions.all) {
+          resolvedCallback(null, [{ address: address.address, family: address.family }]);
+        } else {
+          resolvedCallback(null, address.address, address.family);
+        }
       }) as RequestOptions["lookup"],
       timeout: 30_000,
       maxHeaderSize: 16 * 1024,
