@@ -6,7 +6,7 @@
   "scripts": {
     "build": "tsc",
     "start": "node dist/server.js",
-    "test": "npm run build && node --test dist/security.test.js"
+    "test": "npm run build && node --test dist/security.test.js dist/providers.test.js"
   },
   "keywords": [],
   "author": "SesliFilm",
