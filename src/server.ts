@@ -14,7 +14,6 @@ import {
   detectVoiceGender,
   groupUtterances,
   readWaveDataOffset,
-  synthesizeSpeech,
   transcribeAudio,
   translateTexts,
 } from "./providers.js";
@@ -41,8 +40,16 @@ interface Job {
   status: JobStatus;
   progress: number;
   message: string;
-  downloadPath?: string;
+  sourcePath?: string;
+  segments?: LiveSegment[];
   updatedAt: number;
+}
+
+interface LiveSegment {
+  start: number;
+  end: number;
+  text: string;
+  gender?: "female" | "male";
 }
 
 function setJob(job: Job, status: JobStatus, progress: number, message: string): void {
@@ -209,19 +216,15 @@ const deeplLanguageCodes: Record<string, string> = {
 async function translateVideo(
   job: Job,
   inputPath: string,
-  language: string,
-  duration: number,
-  hasAudio: boolean
+  language: string
 ): Promise<void> {
   if (!ffmpegPath) throw new Error("FFmpeg medya aracı bu sunucuda bulunamadı.");
   const deepgramKey = process.env.DEEPGRAM_API_KEY;
   const deeplKey = process.env.DEEPL_API_KEY;
-  const openaiKey = process.env.OPENAI_API_KEY;
-  if (!deepgramKey || !deeplKey || !openaiKey) {
+  if (!deepgramKey || !deeplKey) {
     const missing = [
       !deepgramKey && "DEEPGRAM_API_KEY",
       !deeplKey && "DEEPL_API_KEY",
-      !openaiKey && "OPENAI_API_KEY",
     ].filter(Boolean).join(", ");
     throw new Error(`Çeviri servisleri yapılandırılmamış: ${missing}.`);
   }
@@ -230,9 +233,6 @@ async function translateVideo(
   if (!targetLanguage) throw new Error("DeepL bu hedef dili desteklemiyor.");
 
   const audioPath = path.join(job.directory, "source-audio.wav");
-  const chunkDirectory = path.join(job.directory, "speech-chunks");
-  const outputPath = path.join(job.directory, "sesli-ceviri.mp4");
-  await mkdir(chunkDirectory, { recursive: true });
 
   try {
     setJob(job, "encoding", 10, "Videonun konuşma sesi hazırlanıyor.");
@@ -273,66 +273,16 @@ async function translateVideo(
       process.env.DEEPL_API_URL || "https://api-free.deepl.com/v2/translate"
     );
 
-    const clipPaths = speechChunks.map((_, index) =>
-      path.join(chunkDirectory, `speech-${String(index).padStart(5, "0")}.wav`)
-    );
-    let completed = 0;
-    let nextChunk = 0;
-    const workerCount = Math.min(4, speechChunks.length);
-    await Promise.all(Array.from({ length: workerCount }, async () => {
-      while (true) {
-        const index = nextChunk++;
-        if (index >= speechChunks.length) return;
-        const chunk = speechChunks[index]!;
-        const voice = chunk.gender === "female" ? "nova" : chunk.gender === "male" ? "onyx" : "alloy";
-        await synthesizeSpeech(translations[index]!, voice, openaiKey, clipPaths[index]!);
-        completed++;
-        job.progress = Math.min(76, 42 + Math.round((completed / speechChunks.length) * 32));
-        job.message = `Çevrilen konuşmalar seslendiriliyor (${completed}/${speechChunks.length}).`;
-        job.updatedAt = Date.now();
-      }
+    job.sourcePath = inputPath;
+    job.segments = speechChunks.map((chunk, index) => ({
+      start: chunk.start,
+      end: chunk.end,
+      text: translations[index]!,
+      gender: chunk.gender,
     }));
-
-    setJob(job, "encoding", 80, "Çevrilen konuşmalar videoyla eşleştiriliyor.");
-    const ffmpegArgs = ["-hide_banner", "-loglevel", "error", "-i", inputPath];
-    let backgroundAudioIndex = 0;
-    if (!hasAudio) {
-      backgroundAudioIndex = 1;
-      ffmpegArgs.push(
-        "-f", "lavfi", "-t", String(duration), "-i",
-        "anullsrc=channel_layout=mono:sample_rate=48000"
-      );
-    }
-    for (const clipPath of clipPaths) ffmpegArgs.push("-i", clipPath);
-
-    const filters = [
-      `[${backgroundAudioIndex}:a:0]volume=0.12,aresample=48000,` +
-      `aformat=channel_layouts=mono,apad,atrim=duration=${duration}[background]`,
-    ];
-    const mixInputs = ["[background]"];
-    speechChunks.forEach((chunk, index) => {
-      const inputIndex = (hasAudio ? 1 : 2) + index;
-      const delay = Math.max(0, Math.round(chunk.start * 1000));
-      const label = `voice${index}`;
-      filters.push(`[${inputIndex}:a:0]aresample=48000,aformat=channel_layouts=mono,adelay=${delay}|${delay}[${label}]`);
-      mixInputs.push(`[${label}]`);
-    });
-    filters.push(
-      `${mixInputs.join("")}amix=inputs=${mixInputs.length}:duration=first:` +
-      "dropout_transition=0:normalize=0,alimiter=limit=0.95[dub]"
-    );
-    ffmpegArgs.push(
-      "-filter_complex", filters.join(";"),
-      "-map", "0:v:0", "-map", "[dub]",
-      "-c:v", "copy", "-c:a", "aac", "-b:a", "128k",
-      "-t", String(duration), "-movflags", "+faststart", outputPath
-    );
-    await runProcess(ffmpegPath, ffmpegArgs);
-    job.downloadPath = outputPath;
-    setJob(job, "done", 100, "Videonun sesli çevirisi hazır.");
+    setJob(job, "done", 100, "Canlı çeviri hazır.");
   } finally {
     await rm(audioPath, { force: true });
-    await rm(chunkDirectory, { recursive: true, force: true });
   }
 }
 
@@ -344,12 +294,12 @@ async function runJob(job: Job, inputPath: string, language: string): Promise<vo
     if (duration > maxVideoSeconds) throw new Error("Bu ilk sürümde video süresi en fazla 60 dakika olabilir.");
     if (duration <= 0) throw new Error("Videonun süresi okunamadı.");
     setJob(job, "translating", 15, "Sesli çeviri başlatılıyor.");
-    await translateVideo(job, inputPath, language, duration, hasAudio);
+    await translateVideo(job, inputPath, language);
   } catch (error) {
     setJob(job, "error", 0, error instanceof Error ? error.message : "Video işlenemedi.");
   } finally {
-    await rm(inputPath, { force: true });
     if (job.status === "error") {
+      await rm(inputPath, { force: true });
       await rm(job.directory, { recursive: true, force: true });
     }
   }
@@ -359,7 +309,6 @@ function requireConfigured(_request: Request, response: Response, next: NextFunc
   const missing = [
     !process.env.DEEPGRAM_API_KEY && "DEEPGRAM_API_KEY",
     !process.env.DEEPL_API_KEY && "DEEPL_API_KEY",
-    !process.env.OPENAI_API_KEY && "OPENAI_API_KEY",
   ].filter(Boolean);
   if (missing.length > 0) {
     response.status(503).json({
@@ -374,7 +323,6 @@ app.get("/health", (_request, response) => response.json({ status: "ok" }));
 app.get("/api/health", (_request, response) => response.json({
   deepgram: Boolean(process.env.DEEPGRAM_API_KEY),
   deepl: Boolean(process.env.DEEPL_API_KEY),
-  speech: Boolean(process.env.OPENAI_API_KEY),
 }));
 app.use(express.static(publicDirectory, { extensions: ["html"] }));
 app.use("/api", express.json({ limit: "10kb" }));
@@ -451,17 +399,26 @@ app.get("/api/jobs/:id", (request, response) => {
     response.status(404).json({ error: "Bu video işi bulunamadı veya sunucu yeniden başlatıldı." });
     return;
   }
-  response.json({ id: job.id, status: job.status, progress: job.progress, message: job.message });
+  response.json({
+    id: job.id,
+    status: job.status,
+    progress: job.progress,
+    message: job.message,
+    segments: job.segments,
+  });
 });
 
-app.get("/api/jobs/:id/download", async (request, response) => {
+app.get("/api/jobs/:id/source", async (request, response) => {
   const job = jobs.get(request.params.id);
-  if (!job?.downloadPath || job.status !== "done") {
-    response.status(404).json({ error: "İndirilecek çeviri henüz hazır değil." });
+  if (!job?.sourcePath || job.status !== "done") {
+    response.status(404).json({ error: "Canlı video henüz hazır değil." });
     return;
   }
-  response.sendFile(job.downloadPath, {
-    headers: { "Content-Disposition": "inline; filename=\"sesli-ceviri.mp4\"" },
+  response.sendFile(job.sourcePath, {
+    headers: {
+      "Content-Disposition": "inline",
+      "Content-Type": "video/mp4",
+    },
   });
 });
 

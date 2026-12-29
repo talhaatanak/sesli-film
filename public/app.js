@@ -64,6 +64,54 @@ function showStatus(title, message, progress, failed = false) {
   }
 }
 
+function startLiveSpeech(player, segments, language) {
+  if (!("speechSynthesis" in window) || segments.length === 0) {
+    statusMessage.textContent = "Bu tarayıcı canlı seslendirmeyi desteklemiyor.";
+    return;
+  }
+
+  const spoken = new Set();
+  const languageTags = {
+    tr: "tr-TR",
+    en: "en-US",
+    uk: "uk-UA",
+    es: "es-ES",
+    fr: "fr-FR",
+    de: "de-DE",
+    it: "it-IT",
+    pt: "pt-PT",
+    ar: "ar-SA",
+    ru: "ru-RU",
+    ja: "ja-JP",
+    ko: "ko-KR",
+    zh: "zh-CN",
+    hi: "hi-IN",
+    nl: "nl-NL",
+  };
+  const lang = languageTags[language] || "en-US";
+
+  player.addEventListener("timeupdate", () => {
+    const now = player.currentTime;
+    const segment = segments.find((item) => now >= item.start && now <= item.end);
+    if (!segment) {
+      player.volume = 1;
+      return;
+    }
+
+    player.volume = 0.12;
+    const key = `${segment.start}-${segment.end}-${segment.text}`;
+    if (spoken.has(key)) return;
+    spoken.add(key);
+
+    const utterance = new SpeechSynthesisUtterance(segment.text);
+    utterance.lang = lang;
+    utterance.pitch = segment.gender === "female" ? 1.25 : segment.gender === "male" ? 0.82 : 1;
+    utterance.rate = 0.95;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utterance);
+  });
+}
+
 async function watchJob(jobId) {
   while (true) {
     const response = await fetch(`/api/jobs/${encodeURIComponent(jobId)}`);
@@ -71,12 +119,13 @@ async function watchJob(jobId) {
     if (!response.ok) throw new Error(data.error || "İş durumu alınamadı.");
     showStatus(data.status === "done" ? "Çevirin hazır" : data.status === "error" ? "İşlem tamamlanamadı" : "Sesli çeviri hazırlanıyor", data.message, data.progress);
     if (data.status === "done") {
-      livePlayer.src = `/api/jobs/${encodeURIComponent(jobId)}/download`;
+      livePlayer.src = `/api/jobs/${encodeURIComponent(jobId)}/source`;
       livePlayer.classList.remove("hidden");
-          livePlayer.play().catch(() => {});
+      livePlayer.play().catch(() => {});
       statusPanel.querySelector(".status-spinner").classList.add("hidden");
       statusTitle.textContent = "Canlı çeviri hazır";
-      statusMessage.textContent = "Videonun çevrilmiş sesi otomatik olarak oynatılıyor.";
+      statusMessage.textContent = "Ücretsiz tarayıcı sesi seçilen dilde konuşuyor.";
+      startLiveSpeech(livePlayer, data.segments || [], document.querySelector("#language").value);
       return;
     }
     if (data.status === "error") throw new Error(data.message);
