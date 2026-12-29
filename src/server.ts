@@ -86,7 +86,7 @@ async function probeVideo(filePath: string): Promise<{ duration: number; hasAudi
   return { duration, hasAudio: /Stream #\d+:\d+.*Audio:/i.test(output) };
 }
 
-async function downloadMedia(url: URL, destination: string): Promise<void> {
+async function downloadMedia(url: URL, destination: string, redirects = 0): Promise<void> {
   const addresses = await lookup(url.hostname, { all: true, verbatim: true });
   const address = addresses.find((item) => isPublicAddress(item.address));
   if (!address || addresses.some((item) => !isPublicAddress(item.address))) {
@@ -95,7 +95,6 @@ async function downloadMedia(url: URL, destination: string): Promise<void> {
 
   await new Promise<void>((resolve, reject) => {
     let bytes = 0;
-    const output = createWriteStream(destination, { flags: "wx" });
     const requestOptions: RequestOptions = {
       lookup: ((hostname: string, options: unknown, callback?: unknown) => {
         if (typeof options === "function") {
@@ -122,9 +121,35 @@ async function downloadMedia(url: URL, destination: string): Promise<void> {
       maxHeaderSize: 16 * 1024,
     };
     const request = httpsRequest(url, requestOptions, (response) => {
+      if ([301, 302, 307, 308].includes(response.statusCode ?? 0)) {
+        if (redirects >= 3) {
+          response.resume();
+          reject(new Error("Video bağlantısı üçten fazla yönlendirme yapıyor."));
+          return;
+        }
+        const location = response.headers.location;
+        response.resume();
+        if (!location) {
+          reject(new Error("Video yönlendirmesi geçerli bir hedef vermedi."));
+          return;
+        }
+        let redirectUrl: URL;
+        try {
+          redirectUrl = new URL(location, url);
+        } catch {
+          reject(new Error("Video yönlendirmesi geçerli bir URL değil."));
+          return;
+        }
+        if (redirectUrl.protocol !== "https:" || redirectUrl.username || redirectUrl.password) {
+          reject(new Error("Video yönlendirmesi yalnızca kimliksiz HTTPS olmalıdır."));
+          return;
+        }
+        void downloadMedia(redirectUrl, destination, redirects + 1).then(resolve, reject);
+        return;
+      }
       if (response.statusCode !== 200) {
         response.destroy();
-        reject(new Error("Video bağlantısı doğrudan bir dosya döndürmelidir; yönlendirme kabul edilmez."));
+        reject(new Error("Video bağlantısı bir dosya döndürmelidir."));
         return;
       }
       const contentLength = Number(response.headers["content-length"]);
@@ -139,6 +164,7 @@ async function downloadMedia(url: URL, destination: string): Promise<void> {
         reject(new Error("Bağlantı bir video dosyasına ait görünmüyor."));
         return;
       }
+      const output = createWriteStream(destination, { flags: "wx" });
       response.on("data", (chunk: Buffer) => {
         bytes += chunk.length;
         if (bytes > maxVideoBytes) {
@@ -156,7 +182,6 @@ async function downloadMedia(url: URL, destination: string): Promise<void> {
 
     request.once("timeout", () => request.destroy(new Error("Video sunucusu zaman aşımına uğradı.")));
     request.once("error", (error) => {
-      output.destroy();
       reject(error);
     });
     request.end();
